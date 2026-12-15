@@ -1,9 +1,13 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+﻿import { clerkMiddleware } from "@clerk/nextjs/server";
 
-const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
+const PROTECTED_PREFIX = "/dashboard";
 
 export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) {
+  const { pathname } = req.nextUrl;
+  if (
+    pathname === PROTECTED_PREFIX ||
+    pathname.startsWith(`${PROTECTED_PREFIX}/`)
+  ) {
     await auth.protect();
   }
 });
