@@ -4,14 +4,9 @@
 
 LendLoop is a neighborhood tool-lending board: neighbors list tools, request to borrow them for a date range, owners approve or decline, and loans are marked returned. n8n handles request notifications and daily overdue reminders.
 
-> Screenshots (add your own captures here):
->
-> | Page | Screenshot |
-> | --- | --- |
-> | Public landing | `docs/screenshots/landing.png` (placeholder) |
-> | Dashboard browse | `docs/screenshots/browse.png` (placeholder) |
-> | Incoming requests | `docs/screenshots/incoming.png` (placeholder) |
-> | Admin | `docs/screenshots/admin.png` (placeholder) |
+| Public landing | Sign in |
+| --- | --- |
+| ![Public landing page](docs/screenshots/landing.png) | ![Sign-in page](docs/screenshots/sign-in.png) |
 
 ---
 
