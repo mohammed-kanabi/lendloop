@@ -22,6 +22,7 @@ import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { LandingHeader } from "@/components/LandingHeader";
 import { LogoMark } from "@/components/LogoMark";
+import MagicRings from "@/components/MagicRings/MagicRings";
 import { Reveal } from "@/components/Reveal";
 import { Skeleton } from "@/components/Skeleton";
 import { buttonClassName } from "@/components/buttonStyles";
@@ -209,6 +210,27 @@ export default function Home() {
             className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(15_23_42/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(15_23_42/0.04)_1px,transparent_1px)] bg-size-[48px_48px] mask-[radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
             aria-hidden
           />
+          <div
+            className="pointer-events-none absolute inset-0 left-1/2 hidden opacity-90 lg:block"
+            aria-hidden
+          >
+            <MagicRings
+              color="#7C3AED"
+              colorTwo="#4F46E5"
+              theme="light"
+              motion="pulse"
+              ringCount={5}
+              baseRadius={0.16}
+              radiusStep={0.055}
+              expansion={0.04}
+              speed={0.8}
+              lineThickness={1.5}
+              glow={0.8}
+              hoverScale={1.05}
+              parallax={0.04}
+              clickBurst
+            />
+          </div>
           <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-32 sm:pt-40 lg:grid-cols-2 lg:gap-8">
             <div className="text-center lg:text-left">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-white/80 px-3 py-1 text-xs font-semibold text-brand-700 shadow-sm motion-safe:animate-fade-up">
