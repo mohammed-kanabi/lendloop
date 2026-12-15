@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { PackageOpen, SearchX } from "lucide-react";
+import { PackageOpen, Plus, SearchX } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { EmptyState } from "@/components/EmptyState";
+import { PageHeader } from "@/components/PageHeader";
 import { RequestDialog } from "@/components/RequestDialog";
 import { CardGridSkeleton } from "@/components/Skeleton";
 import { ToolCard, type BrowseTool } from "@/components/ToolCard";
@@ -41,14 +42,24 @@ function BrowseContent() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-        Browse tools
-      </h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Borrow what you need from neighbors. Dates are inclusive.
-      </p>
+      <PageHeader
+        title="Browse tools"
+        description={
+          tools === undefined
+            ? "Borrow what you need from neighbors. Dates are inclusive."
+            : `${tools.length} ${tools.length === 1 ? "tool" : "tools"} · ${
+                tools.filter((tool) => tool.availability === "available").length
+              } available now. Dates are inclusive.`
+        }
+        action={
+          <Link href="/dashboard/listings" className={buttonClassName()}>
+            <Plus className="h-4 w-4" aria-hidden />
+            List a tool
+          </Link>
+        }
+      />
 
-      <div className="mt-4">
+      <div className="mt-6">
         <CategoryFilter selected={category ?? "all"} onSelect={setCategory} />
       </div>
 
@@ -84,7 +95,7 @@ function BrowseContent() {
             />
           )
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {tools.map((tool) => (
               <ToolCard key={tool._id} tool={tool} onRequest={setRequestTool} />
             ))}

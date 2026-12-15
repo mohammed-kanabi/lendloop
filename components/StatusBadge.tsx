@@ -18,7 +18,7 @@ const CONFIG: Record<BadgeStatus, { label: string; className: string }> = {
   },
   approved: {
     label: "Approved",
-    className: "bg-emerald-50 text-emerald-800 ring-emerald-600/20",
+    className: "bg-brand-50 text-brand-700 ring-brand-600/20",
   },
   declined: {
     label: "Declined",
@@ -30,7 +30,7 @@ const CONFIG: Record<BadgeStatus, { label: string; className: string }> = {
   },
   returned: {
     label: "Returned",
-    className: "bg-sky-50 text-sky-800 ring-sky-600/20",
+    className: "bg-slate-100 text-slate-700 ring-slate-500/20",
   },
   available: {
     label: "Available",
@@ -62,7 +62,7 @@ export function StatusBadge({ status }: { status: BadgeStatus }) {
   const config = CONFIG[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${config.className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold leading-none ring-1 ring-inset ${config.className}`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
       {config.label}

@@ -8,8 +8,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { Modal } from "@/components/Modal";
+import { PageHeader } from "@/components/PageHeader";
 import { CardGridSkeleton } from "@/components/Skeleton";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ToolForm } from "@/components/ToolForm";
@@ -44,20 +46,20 @@ export default function ListingsPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            My listings
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Share tools you&apos;re happy to lend.
-          </p>
-        </div>
-        <Button onClick={() => setFormState({ mode: "create" })}>
-          <Plus className="h-4 w-4" aria-hidden />
-          List a tool
-        </Button>
-      </div>
+      <PageHeader
+        title="My listings"
+        description={
+          tools === undefined || tools.length === 0
+            ? "Share tools you're happy to lend."
+            : `${tools.length} ${tools.length === 1 ? "tool" : "tools"} shared with your neighbors.`
+        }
+        action={
+          <Button onClick={() => setFormState({ mode: "create" })}>
+            <Plus className="h-4 w-4" aria-hidden />
+            List a tool
+          </Button>
+        }
+      />
 
       <div className="mt-6">
         {tools === undefined ? (
@@ -74,32 +76,31 @@ export default function ListingsPage() {
             }
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {tools.map((tool) => (
               <article
                 key={tool._id}
-                className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="flex h-full flex-col rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-slate-300"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-semibold text-slate-900">
-                    {tool.name}
-                  </h2>
+                <div className="flex items-start gap-3">
+                  <CategoryIcon category={tool.category} />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-base font-semibold text-slate-900">
+                      {tool.name}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {CATEGORY_LABELS[tool.category]} ·{" "}
+                      {CONDITION_LABELS[tool.condition]}
+                    </p>
+                  </div>
                   <StatusBadge status={tool.availability} />
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                    {CATEGORY_LABELS[tool.category]}
-                  </span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                    {CONDITION_LABELS[tool.condition]}
-                  </span>
-                </div>
                 {tool.description ? (
-                  <p className="mt-3 line-clamp-3 text-sm text-slate-600">
+                  <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-slate-600">
                     {tool.description}
                   </p>
                 ) : null}
-                <dl className="mt-3 space-y-1 text-xs text-slate-600">
+                <dl className="mt-4 space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
                   <div>
                     <dt className="inline font-medium text-slate-700">
                       Pending requests:{" "}
@@ -111,7 +112,7 @@ export default function ListingsPage() {
                           {" · "}
                           <Link
                             href="/dashboard/incoming"
-                            className="font-medium text-emerald-700 underline-offset-2 hover:underline"
+                            className="font-semibold text-brand-700 underline-offset-2 hover:underline"
                           >
                             Review
                           </Link>
@@ -141,7 +142,7 @@ export default function ListingsPage() {
                     </div>
                   ) : null}
                 </dl>
-                <div className="mt-auto flex gap-2 pt-4">
+                <div className="mt-auto flex gap-2 pt-5">
                   <Button
                     variant="secondary"
                     size="sm"

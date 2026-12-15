@@ -10,6 +10,7 @@ import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { LoanRow } from "@/components/LoanRow";
+import { PageHeader } from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import { buttonClassName } from "@/components/buttonStyles";
 import { api } from "@/convex/_generated/api";
@@ -23,12 +24,15 @@ export default function MyRequestsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-        My requests
-      </h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Tools you&apos;ve asked to borrow.
-      </p>
+      <PageHeader
+        title="My requests"
+        description="Tools you've asked to borrow, newest first."
+        action={
+          <Link href="/dashboard" className={buttonClassName("secondary")}>
+            Browse tools
+          </Link>
+        }
+      />
 
       <div className="mt-6">
         {loans === undefined ? (

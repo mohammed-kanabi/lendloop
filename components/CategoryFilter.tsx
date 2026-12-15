@@ -1,13 +1,14 @@
 "use client";
 
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/constants";
+import { CATEGORY_ICONS } from "./CategoryIcon";
 
 function chipClassName(active: boolean): string {
   return [
-    "rounded-full border px-3 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600",
+    "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
     active
-      ? "border-emerald-600 bg-emerald-600 text-white"
-      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+      ? "border-brand-600 bg-brand-600 text-white shadow-sm shadow-brand-600/25"
+      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900",
   ].join(" ");
 }
 
@@ -32,17 +33,21 @@ export function CategoryFilter({
       >
         All
       </button>
-      {CATEGORIES.map((category) => (
-        <button
-          key={category}
-          type="button"
-          aria-pressed={selected === category}
-          onClick={() => onSelect(category)}
-          className={chipClassName(selected === category)}
-        >
-          {CATEGORY_LABELS[category]}
-        </button>
-      ))}
+      {CATEGORIES.map((category) => {
+        const Icon = CATEGORY_ICONS[category].icon;
+        return (
+          <button
+            key={category}
+            type="button"
+            aria-pressed={selected === category}
+            onClick={() => onSelect(category)}
+            className={chipClassName(selected === category)}
+          >
+            <Icon className="h-3.5 w-3.5" aria-hidden />
+            {CATEGORY_LABELS[category]}
+          </button>
+        );
+      })}
     </div>
   );
 }

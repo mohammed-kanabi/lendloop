@@ -9,6 +9,7 @@ import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { LoanRow } from "@/components/LoanRow";
+import { PageHeader } from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/convex/_generated/api";
 
@@ -69,13 +70,10 @@ export default function IncomingPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-        Incoming requests
-      </h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Requests for tools you own. Approve, decline, then mark returned when
-        the tool is back.
-      </p>
+      <PageHeader
+        title="Incoming requests"
+        description="Requests for tools you own. Approve or decline, then mark returned when the tool is back."
+      />
 
       <div className="mt-6">
         {loans === undefined ? (
@@ -88,7 +86,13 @@ export default function IncomingPage() {
           />
         ) : (
           <ul className="space-y-3">
-            {loans.map((loan) => (
+            {/* Requests waiting for an answer first; otherwise newest first, as the query returns. */}
+            {[...loans]
+              .sort(
+                (a, b) =>
+                  Number(b.status === "pending") - Number(a.status === "pending"),
+              )
+              .map((loan) => (
               <LoanRow
                 key={loan._id}
                 title={loan.toolName}

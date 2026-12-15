@@ -5,6 +5,19 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+/* Brand palette ("Crisp indigo"). Change these to re-theme the whole app. */
+@theme {
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-accent-600: #7c3aed;
+  --color-accent-700: #6d28d9;
+}
+
 :root {
   color-scheme: light;
 }
@@ -13,4 +26,9 @@ body {
   background-color: #f8fafc;
   color: #0f172a;
   font-family: var(--font-sans);
+}
+
+::selection {
+  background-color: var(--color-brand-100);
+  color: var(--color-brand-800);
 }
