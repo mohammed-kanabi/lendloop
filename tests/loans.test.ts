@@ -1,4 +1,4 @@
-﻿import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
 import { addDays, todayUtc } from "../convex/lib/dates";
 import {
@@ -294,6 +294,26 @@ describe("public listing projection", () => {
       "category",
       "name",
     ]);
+  });
+
+  test("listPublic hides tools that are on loan today", async () => {
+    const t = createTest();
+    const toolId = await seedTool(t, ALICE);
+    const bob = await signIn(t, BOB);
+    const alice = await signIn(t, ALICE);
+    const today = todayUtc();
+    const loanId = await bob.mutation(api.loans.request, {
+      toolId,
+      startDate: today,
+      endDate: today,
+    });
+    expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
+
+    await alice.mutation(api.loans.approve, { loanId });
+    expect(await t.query(api.tools.listPublic, {})).toHaveLength(0);
+
+    await alice.mutation(api.loans.markReturned, { loanId });
+    expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
   });
 });
 

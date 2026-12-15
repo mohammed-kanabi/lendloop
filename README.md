@@ -274,7 +274,7 @@ Business rules validated in Convex (transactional, inside the same mutation):
 - Approving re-checks overlap inside the mutation (`OVERLAPPING_LOAN`) and auto-declines overlapping **pending** requests on the same tool.
 - Availability is computed server-side: `"on_loan"` when an approved loan covers today (`startDate <= today <= endDate`), otherwise `"available"`.
 - Removing a listing (owner or admin) declines its pending requests and notifies those borrowers; approved loans remain returnable.
-- `tools.listPublic` is unauthenticated and returns only `{ _id, name, category }` for non-removed tools.
+- `tools.listPublic` is unauthenticated and returns only `{ _id, name, category }` for tools available today (not removed, not on loan).
 
 Error codes (`ConvexError({ code })`) are mapped to friendly messages in `lib/errors.ts`.
 
@@ -427,7 +427,7 @@ npm run check:workflows  # secret/URL scan of n8n workflow JSON
 Coverage (`tests/`):
 
 - **AuthN/RBAC** (`rbac.test.ts`): unauthenticated cannot create a tool or request; cannot edit/delete another user's tool; cannot approve/decline on a tool they don't own; borrower cannot mark returned or cancel others' requests; admin can remove any listing (records `removedBy`), non-admin cannot; admin cannot edit others' tools; admin can toggle `trustedLender`; admin queries reject non-admins; `grantAdmin` only grants existing users.
-- **Loans** (`loans.test.ts`): cannot borrow own tool; cannot request a removed tool; invalid ranges (`end < start`, past start, > 30 days, impossible date); overlapping approved dates rejected at request time; duplicate overlapping pending request rejected; approval overlap guard (`OVERLAPPING_LOAN`); auto-decline of overlapping pending requests on approval; cancel/approve state transitions; lender marks returned; removing a listing declines pending requests; `listPublic` returns exactly `_id`, `name`, `category`; availability `available`/`on_loan`.
+- **Loans** (`loans.test.ts`): cannot borrow own tool; cannot request a removed tool; invalid ranges (`end < start`, past start, > 30 days, impossible date); overlapping approved dates rejected at request time; duplicate overlapping pending request rejected; approval overlap guard (`OVERLAPPING_LOAN`); auto-decline of overlapping pending requests on approval; cancel/approve state transitions; lender marks returned; removing a listing declines pending requests; `listPublic` returns exactly `_id`, `name`, `category` and hides tools on loan today; availability `available`/`on_loan`.
 - **Automation** (`automation.test.ts`): request enqueues a minimal, lender-addressed payload with exact keys; each status change enqueues the right recipient; cancel notifies lender; auto-declined request notifies its borrower; `getOverdueLoans` returns minimal fields and excludes reminded loans; `upsertReminderStatus` is idempotent (same key twice → one record).
 - **HMAC** (`hmac.test.ts`): valid passes; tampered body fails; stale timestamp (>300 s) fails; boundary (299 s) passes; wrong secret fails; malformed signatures fail without throwing.
 - **HTTP** (`http.test.ts`): unsigned → 401; stale timestamp → 401; tampered POST body → 401; signed GET returns overdue loans; reminder-status returns `{ ok, duplicate }` and stores one row; unknown fields → 400; malformed loanId → 400; workflow-error stored sanitized (email redacted).

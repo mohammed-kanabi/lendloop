@@ -27,15 +27,19 @@ function validateToolInput(name: string, description: string): string {
 }
 
 /**
- * Public, unauthenticated listing. Server-projected to the minimum fields:
+ * Public, unauthenticated listing of tools available today (not removed, not on loan).
+ * Server-projected to the minimum fields:
  * no owner, no description, no condition, no location.
  */
 export const listPublic = query({
   args: {},
   handler: async (ctx) => {
     const tools = await ctx.db.query("tools").collect();
+    const onLoanToolIds = await getOnLoanToolIds(ctx, todayUtc());
     return tools
-      .filter((tool) => tool.removedAt === undefined)
+      .filter(
+        (tool) => tool.removedAt === undefined && !onLoanToolIds.has(tool._id),
+      )
       .map((tool) => ({
         _id: tool._id,
         name: tool.name,

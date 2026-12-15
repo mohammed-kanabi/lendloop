@@ -53,7 +53,7 @@ A tool is `"on_loan"` if any approved loan satisfies `startDate <= today <= endD
 
 ## Public API / projections
 
-**D16. `tools.listPublic` returns only `_id`, `name`, `category` for non-removed tools.**
+**D16. `tools.listPublic` returns only `_id`, `name`, `category` for tools available today (not removed, not on loan).**
 Projected explicitly in the handler (not by returning documents). No owner, description, condition, or availability. Used by the landing page without authentication.
 
 **D17. Browse returns owner first name and Trusted Lender badge, never email/last name.**
