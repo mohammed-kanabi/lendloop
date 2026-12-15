@@ -4,6 +4,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { enqueueLoanEvent } from "./lib/automation";
 import { requireAdmin } from "./lib/auth";
 import { firstName } from "./lib/display";
@@ -123,6 +124,41 @@ export const removeTool = mutation({
   },
 });
 
+/** Sends a webhook that gave up after all attempts again, starting a fresh retry cycle. */
+export const retryDelivery = mutation({
+  args: { outboxId: v.id("webhookOutbox") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const row = await ctx.db.get(args.outboxId);
+    if (!row) throw new ConvexError({ code: "NOT_FOUND" });
+    if (row.status !== "failed") {
+      throw new ConvexError({ code: "INVALID_STATE" });
+    }
+    const now = Date.now();
+    await ctx.db.patch(row._id, {
+      status: "pending",
+      attempts: 0,
+      nextAttemptAt: now,
+      lastError: undefined,
+    });
+    const event = await ctx.db
+      .query("automationEvents")
+      .withIndex("by_key", (q) => q.eq("idempotencyKey", row.eventId))
+      .first();
+    if (event) {
+      await ctx.db.patch(event._id, {
+        status: "queued",
+        attempt: 0,
+        detail: "Retry requested by admin",
+      });
+    }
+    await ctx.scheduler.runAfter(0, internal.automation.deliverWebhook, {
+      outboxId: row._id,
+    });
+    return null;
+  },
+});
+
 export const listLoans = query({
   args: {},
   handler: async (ctx) => {
@@ -154,6 +190,21 @@ export const listLoans = query({
       });
     }
     return result.sort((a, b) => b.createdAt - a.createdAt);
+  },
+});
+
+/** Deletes one failed automation event; other statuses are delivery history and stay. */
+export const dismissEvent = mutation({
+  args: { eventId: v.id("automationEvents") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const event = await ctx.db.get(args.eventId);
+    if (!event) throw new ConvexError({ code: "NOT_FOUND" });
+    if (event.status !== "failed") {
+      throw new ConvexError({ code: "INVALID_STATE" });
+    }
+    await ctx.db.delete(event._id);
+    return null;
   },
 });
 

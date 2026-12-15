@@ -254,6 +254,7 @@ Sign in again / refresh: the **Admin** nav item appears.
 | View all loans / all users | ❌ | ✅ | `admin.listLoans`, `admin.listUsers` |
 | Toggle `trustedLender` | ❌ | ✅ | `admin.setTrustedLender` |
 | View automation health | ❌ | ✅ | `admin.automationHealth` |
+| Retry a failed delivery / dismiss a failed event | ❌ | ✅ | `admin.retryDelivery`, `admin.dismissEvent` |
 | Grant admin | ❌ | server only | internal `admin.grantAdmin` (`npx convex run`) |
 
 Auth helpers in `convex/lib/auth.ts`:
@@ -347,7 +348,7 @@ Secrets are referenced only as `{{$env.*}}` expressions; `npm run check:workflow
 
 ### 6.6 How failures become visible
 
-- Outbox rows (`pending`/`failed`, attempts, next attempt, last error) and failed automation events are shown in **Admin → Automation health** (`admin.automationHealth`).
+- Outbox rows (`pending`/`failed`, attempts, next attempt, last error) and failed automation events are shown in **Admin → Automation health** (`admin.automationHealth`). An admin can **Retry** a `failed` outbox row (resets attempts and reschedules delivery) or **Dismiss** a `failed` event once its cause is handled; both refuse any other status.
 - Every loan row shows its latest automation activity (e.g. *"Reminder sent 2 days ago"*, *"Notification failed 5 minutes ago"*).
 - n8n execution failures trigger the Error Handler, which writes a `workflow_error` event into Convex and (optionally) alerts Discord.
 - Convex-side delivery failures write a `workflow_error` event after 5 attempts.

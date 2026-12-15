@@ -211,4 +211,66 @@ describe("admin permissions", () => {
       "FORBIDDEN",
     );
   });
+
+  test("admin can retry a failed delivery, and only a failed one", async () => {
+    const { t, toolId, admin } = await setupWithAdmin();
+    const bob = await signIn(t, BOB);
+    const today = todayUtc();
+    await bob.mutation(api.loans.request, {
+      toolId,
+      startDate: today,
+      endDate: today,
+    });
+    const row = await t.run(async (ctx) => ctx.db.query("webhookOutbox").first());
+    if (!row) throw new Error("outbox row missing");
+
+    await expectConvexErrorCode(
+      admin.mutation(api.admin.retryDelivery, { outboxId: row._id }),
+      "INVALID_STATE",
+    );
+    await t.run(async (ctx) =>
+      ctx.db.patch(row._id, { status: "failed", attempts: 5, lastError: "HTTP 502" }),
+    );
+    await admin.mutation(api.admin.retryDelivery, { outboxId: row._id });
+
+    const retried = await t.run(async (ctx) => ctx.db.get(row._id));
+    expect(retried).toMatchObject({ status: "pending", attempts: 0 });
+    expect(retried?.lastError).toBeUndefined();
+  });
+
+  test("only admins can dismiss, and only failed events", async () => {
+    const { t, admin } = await setupWithAdmin();
+    const [failedId, sentId] = await t.run(async (ctx) => {
+      const base = { detail: "x", attempt: 1, createdAt: Date.now() };
+      return [
+        await ctx.db.insert("automationEvents", {
+          ...base,
+          kind: "workflow_error",
+          status: "failed",
+          idempotencyKey: "workflow-error:test",
+        }),
+        await ctx.db.insert("automationEvents", {
+          ...base,
+          kind: "request_notification",
+          status: "sent",
+          idempotencyKey: "sent-event",
+        }),
+      ];
+    });
+    const bob = await signIn(t, BOB);
+
+    await expectConvexErrorCode(
+      bob.mutation(api.admin.dismissEvent, { eventId: failedId }),
+      "FORBIDDEN",
+    );
+    await expectConvexErrorCode(
+      admin.mutation(api.admin.dismissEvent, { eventId: sentId }),
+      "INVALID_STATE",
+    );
+    await admin.mutation(api.admin.dismissEvent, { eventId: failedId });
+
+    const health = await admin.query(api.admin.automationHealth, {});
+    expect(health.failedEvents).toHaveLength(0);
+    expect(await t.run(async (ctx) => ctx.db.get(sentId))).not.toBeNull();
+  });
 });

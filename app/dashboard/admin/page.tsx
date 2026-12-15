@@ -56,7 +56,15 @@ function SectionCard({
   );
 }
 
-function HealthPanel({ health }: { health: AdminHealth | undefined }) {
+function HealthPanel({
+  health,
+  onDismiss,
+  onRetry,
+}: {
+  health: AdminHealth | undefined;
+  onDismiss: (event: AdminHealth["failedEvents"][number]) => void;
+  onRetry: (row: AdminHealth["outbox"][number]) => void;
+}) {
   if (health === undefined) {
     return (
       <div className="grid gap-4 lg:grid-cols-2">
@@ -97,6 +105,11 @@ function HealthPanel({ health }: { health: AdminHealth | undefined }) {
                   {formatRelativeTime(event.createdAt)} ·{" "}
                   <span className="font-mono">{event.idempotencyKey}</span>
                 </p>
+                <div className="mt-2 flex justify-end">
+                  <Button variant="secondary" size="sm" onClick={() => onDismiss(event)}>
+                    Dismiss
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -134,6 +147,13 @@ function HealthPanel({ health }: { health: AdminHealth | undefined }) {
                     {row.lastError}
                   </p>
                 ) : null}
+                {row.status === "failed" ? (
+                  <div className="mt-2 flex justify-end">
+                    <Button variant="secondary" size="sm" onClick={() => onRetry(row)}>
+                      Retry
+                    </Button>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -153,6 +173,11 @@ export default function AdminPage() {
   const health = useQuery(api.admin.automationHealth, args);
   const removeTool = useMutation(api.admin.removeTool);
   const setTrustedLender = useMutation(api.admin.setTrustedLender);
+  const dismissEvent = useMutation(api.admin.dismissEvent);
+  const retryDelivery = useMutation(api.admin.retryDelivery);
+  const [dismissTarget, setDismissTarget] = useState<
+    AdminHealth["failedEvents"][number] | null
+  >(null);
   const [removeTarget, setRemoveTarget] = useState<AdminTool | null>(null);
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
 
@@ -205,7 +230,18 @@ export default function AdminPage() {
         title="Automation health"
         description="Failed automation events and webhook outbox deliveries that need attention."
       >
-        <HealthPanel health={health} />
+        <HealthPanel
+          health={health}
+          onDismiss={setDismissTarget}
+          onRetry={async (row) => {
+            try {
+              await retryDelivery({ outboxId: row._id });
+              toast.success("Delivery queued for retry.");
+            } catch (error) {
+              toast.error(friendlyError(error));
+            }
+          }}
+        />
       </SectionCard>
 
       <SectionCard
@@ -386,6 +422,20 @@ export default function AdminPage() {
           onConfirm={async () => {
             await removeTool({ toolId: removeTarget._id });
             toast.success("Listing removed.");
+          }}
+        />
+      ) : null}
+
+      {dismissTarget ? (
+        <ConfirmDialog
+          title="Dismiss this failed event?"
+          description="The event is deleted from automation health. Do this once the cause is handled; it cannot be undone."
+          confirmLabel="Dismiss"
+          tone="danger"
+          onClose={() => setDismissTarget(null)}
+          onConfirm={async () => {
+            await dismissEvent({ eventId: dismissTarget._id });
+            toast.success("Event dismissed.");
           }}
         />
       ) : null}

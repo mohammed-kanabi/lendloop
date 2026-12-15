@@ -16,7 +16,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   INVALID_TOOL_NAME: "Tool name must be between 1 and 80 characters.",
   DESCRIPTION_TOO_LONG: "Description must be 500 characters or fewer.",
   OVERLAPPING_LOAN: "Another approved loan already covers those dates.",
-  INVALID_STATE: "That loan has already been updated. Refresh and try again.",
+  INVALID_STATE: "That item has already been updated. Refresh and try again.",
 };
 
 export function friendlyError(error: unknown): string {
