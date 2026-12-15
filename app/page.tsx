@@ -125,6 +125,25 @@ function SectionHeading({
 function HeroPreview() {
   return (
     <div className="relative mx-auto h-[26rem] w-full max-w-md" aria-hidden>
+      {/* Rings centered on the card stack so they line up at every screen width */}
+      <div className="pointer-events-none absolute left-1/2 top-1/2 hidden h-[48rem] w-[48rem] -translate-x-1/2 -translate-y-1/2 lg:block">
+        <MagicRings
+          color="#7C3AED"
+          colorTwo="#4F46E5"
+          theme="light"
+          motion="pulse"
+          ringCount={5}
+          baseRadius={0.3}
+          radiusStep={0.045}
+          expansion={0.03}
+          speed={0.8}
+          lineThickness={1.5}
+          glow={0.8}
+          hoverScale={1.05}
+          parallax={0.04}
+          clickBurst
+        />
+      </div>
       <div className="absolute -right-6 top-6 h-64 w-64 rounded-full bg-violet-300/40 blur-3xl motion-safe:animate-blob" />
       <div className="absolute -left-4 bottom-4 h-56 w-56 rounded-full bg-brand-300/40 blur-3xl motion-safe:animate-blob [animation-delay:-6s]" />
 
@@ -210,27 +229,6 @@ export default function Home() {
             className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(15_23_42/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(15_23_42/0.04)_1px,transparent_1px)] bg-size-[48px_48px] mask-[radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
             aria-hidden
           />
-          <div
-            className="pointer-events-none absolute inset-0 left-1/2 hidden opacity-90 lg:block"
-            aria-hidden
-          >
-            <MagicRings
-              color="#7C3AED"
-              colorTwo="#4F46E5"
-              theme="light"
-              motion="pulse"
-              ringCount={5}
-              baseRadius={0.16}
-              radiusStep={0.055}
-              expansion={0.04}
-              speed={0.8}
-              lineThickness={1.5}
-              glow={0.8}
-              hoverScale={1.05}
-              parallax={0.04}
-              clickBurst
-            />
-          </div>
           <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-32 sm:pt-40 lg:grid-cols-2 lg:gap-8">
             <div className="text-center lg:text-left">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-white/80 px-3 py-1 text-xs font-semibold text-brand-700 shadow-sm motion-safe:animate-fade-up">
