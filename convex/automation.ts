@@ -10,6 +10,12 @@ import {
   canRetryWebhook,
   upsertAutomationEvent,
 } from "./lib/automation";
+import {
+  compareDateStrings,
+  daysOverdue,
+  todayUtc,
+} from "./lib/dates";
+import { firstName } from "./lib/display";
 import { formatSignatureHeader, signPayload } from "./lib/hmac";
 import { sanitizeDetail } from "./lib/sanitize";
 import { MAX_WEBHOOK_ATTEMPTS } from "./lib/validators";
@@ -137,6 +143,130 @@ function buildAbortSignal(): AbortSignal | undefined {
   }
   return undefined;
 }
+
+/**
+ * Approved loans whose end date is before today, excluding those already
+ * reminded today (an overdue_reminder event with key `<loanId>:<today>` that
+ * was successfully delivered).
+ */
+export const getOverdueLoans = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const today = todayUtc();
+    const approved = await ctx.db
+      .query("loans")
+      .withIndex("by_status_endDate", (q) =>
+        q.eq("status", "approved").lt("endDate", today),
+      )
+      .collect();
+
+    const result = [];
+    for (const loan of approved) {
+      const idempotencyKey = `${loan._id}:${today}`;
+      const alreadyReminded = await ctx.db
+        .query("automationEvents")
+        .withIndex("by_key", (q) => q.eq("idempotencyKey", idempotencyKey))
+        .first();
+      if (alreadyReminded && alreadyReminded.status === "sent") {
+        continue;
+      }
+      const tool = await ctx.db.get(loan.toolId);
+      const borrower = await ctx.db.get(loan.borrowerId);
+      if (!tool || !borrower) continue;
+      result.push({
+        loanId: loan._id,
+        toolName: tool.name,
+        borrowerFirstName: firstName(borrower.name),
+        borrowerEmail: borrower.email,
+        endDate: loan.endDate,
+        daysOverdue: daysOverdue(loan.endDate, today),
+        idempotencyKey,
+      });
+    }
+    return result.sort(
+      (a, b) =>
+        compareDateStrings(a.endDate, b.endDate) ||
+        a.loanId.localeCompare(b.loanId),
+    );
+  },
+});
+
+/**
+ * Idempotent upsert for overdue reminder outcomes. Existing rows (same
+ * idempotency key) are updated in place; duplicates are never inserted.
+ */
+export const upsertReminderStatus = internalMutation({
+  args: {
+    idempotencyKey: v.string(),
+    loanId: v.id("loans"),
+    status: v.union(v.literal("sent"), v.literal("failed")),
+    detail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const loan = await ctx.db.get(args.loanId);
+    if (!loan) {
+      return { ok: false as const, duplicate: false as const };
+    }
+    const now = Date.now();
+    const detail = sanitizeDetail(
+      args.detail ?? `Overdue reminder ${args.status}`,
+    );
+    const existing = await ctx.db
+      .query("automationEvents")
+      .withIndex("by_key", (q) => q.eq("idempotencyKey", args.idempotencyKey))
+      .first();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        status: args.status,
+        detail,
+        attempt: existing.attempt + 1,
+      });
+      return { ok: true as const, duplicate: true as const };
+    }
+    await ctx.db.insert("automationEvents", {
+      loanId: args.loanId,
+      kind: "overdue_reminder",
+      status: args.status,
+      idempotencyKey: args.idempotencyKey,
+      detail,
+      attempt: 1,
+      createdAt: now,
+    });
+    return { ok: true as const, duplicate: false as const };
+  },
+});
+
+export const recordWorkflowError = internalMutation({
+  args: {
+    idempotencyKey: v.string(),
+    workflowName: v.string(),
+    executionId: v.string(),
+    nodeName: v.string(),
+    message: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const detail = sanitizeDetail(
+      `${args.workflowName} · ${args.nodeName}: ${args.message}`,
+    );
+    const existing = await ctx.db
+      .query("automationEvents")
+      .withIndex("by_key", (q) => q.eq("idempotencyKey", args.idempotencyKey))
+      .first();
+    if (existing) {
+      return { ok: true as const, duplicate: true as const };
+    }
+    await ctx.db.insert("automationEvents", {
+      kind: "workflow_error",
+      status: "failed",
+      idempotencyKey: args.idempotencyKey,
+      detail,
+      attempt: 1,
+      createdAt: now,
+    });
+    return { ok: true as const, duplicate: false as const };
+  },
+});
 
 /**
  * Delivers one outbox row to the n8n request-notification webhook.
