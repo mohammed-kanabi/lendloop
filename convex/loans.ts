@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { enqueueLoanEvent } from "./lib/automation";
 import { requireUser } from "./lib/auth";
 import { rangesOverlap } from "./lib/dates";
 import { firstName } from "./lib/display";
@@ -113,15 +114,26 @@ export const request = mutation({
       throw new ConvexError({ code: "DUPLICATE_REQUEST" });
     }
 
-    return await ctx.db.insert("loans", {
+    const now = Date.now();
+    const loanId = await ctx.db.insert("loans", {
       toolId: tool._id,
       lenderId: tool.ownerId,
       borrowerId: user._id,
       startDate: args.startDate,
       endDate: args.endDate,
       status: "pending",
-      createdAt: Date.now(),
+      createdAt: now,
     });
+    const loan = await ctx.db.get(loanId);
+    if (loan) {
+      await enqueueLoanEvent(ctx, {
+        loan,
+        toolName: tool.name,
+        type: "loan.requested",
+        now,
+      });
+    }
+    return loanId;
   },
 });
 
@@ -159,6 +171,12 @@ export const approve = mutation({
 
     const now = Date.now();
     await ctx.db.patch(loan._id, { status: "approved", decidedAt: now });
+    await enqueueLoanEvent(ctx, {
+      loan: { ...loan, status: "approved", decidedAt: now },
+      toolName: tool.name,
+      type: "loan.approved",
+      now,
+    });
 
     const pendingOnTool = await ctx.db
       .query("loans")
@@ -173,6 +191,12 @@ export const approve = mutation({
     );
     for (const other of autoDeclined) {
       await ctx.db.patch(other._id, { status: "declined", decidedAt: now });
+      await enqueueLoanEvent(ctx, {
+        loan: { ...other, status: "declined", decidedAt: now },
+        toolName: tool.name,
+        type: "loan.declined",
+        now,
+      });
     }
 
     return {
@@ -194,7 +218,15 @@ export const decline = mutation({
     if (loan.status !== "pending") {
       throw new ConvexError({ code: "INVALID_STATE" });
     }
-    await ctx.db.patch(loan._id, { status: "declined", decidedAt: Date.now() });
+    const tool = await ctx.db.get(loan.toolId);
+    const now = Date.now();
+    await ctx.db.patch(loan._id, { status: "declined", decidedAt: now });
+    await enqueueLoanEvent(ctx, {
+      loan: { ...loan, status: "declined", decidedAt: now },
+      toolName: tool?.name ?? "Removed tool",
+      type: "loan.declined",
+      now,
+    });
     return null;
   },
 });
@@ -211,7 +243,15 @@ export const cancel = mutation({
     if (loan.status !== "pending") {
       throw new ConvexError({ code: "INVALID_STATE" });
     }
-    await ctx.db.patch(loan._id, { status: "cancelled", decidedAt: Date.now() });
+    const tool = await ctx.db.get(loan.toolId);
+    const now = Date.now();
+    await ctx.db.patch(loan._id, { status: "cancelled", decidedAt: now });
+    await enqueueLoanEvent(ctx, {
+      loan: { ...loan, status: "cancelled", decidedAt: now },
+      toolName: tool?.name ?? "Removed tool",
+      type: "loan.cancelled",
+      now,
+    });
     return null;
   },
 });
@@ -232,9 +272,16 @@ export const markReturned = mutation({
     if (loan.status !== "approved") {
       throw new ConvexError({ code: "INVALID_STATE" });
     }
+    const now = Date.now();
     await ctx.db.patch(loan._id, {
       status: "returned",
-      returnedAt: Date.now(),
+      returnedAt: now,
+    });
+    await enqueueLoanEvent(ctx, {
+      loan: { ...loan, status: "returned", returnedAt: now },
+      toolName: tool?.name ?? "Removed tool",
+      type: "loan.returned",
+      now,
     });
     return null;
   },

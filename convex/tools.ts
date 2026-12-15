@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { enqueueLoanEvent } from "./lib/automation";
 import { requireToolOwner, requireUser } from "./lib/auth";
 import { todayUtc } from "./lib/dates";
 import { firstName } from "./lib/display";
@@ -208,6 +209,14 @@ export const remove = mutation({
       updatedAt: now,
     });
     const declined = await declinePendingLoansForTool(ctx, tool._id, now);
+    for (const loan of declined) {
+      await enqueueLoanEvent(ctx, {
+        loan,
+        toolName: tool.name,
+        type: "loan.declined",
+        now,
+      });
+    }
     return { declinedLoanIds: declined.map((loan) => loan._id) };
   },
 });

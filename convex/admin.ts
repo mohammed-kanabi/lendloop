@@ -4,6 +4,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { enqueueLoanEvent } from "./lib/automation";
 import { requireAdmin } from "./lib/auth";
 import { firstName } from "./lib/display";
 import {
@@ -110,6 +111,14 @@ export const removeTool = mutation({
       updatedAt: now,
     });
     const declined = await declinePendingLoansForTool(ctx, tool._id, now);
+    for (const loan of declined) {
+      await enqueueLoanEvent(ctx, {
+        loan,
+        toolName: tool.name,
+        type: "loan.declined",
+        now,
+      });
+    }
     return { declinedLoanIds: declined.map((loan) => loan._id) };
   },
 });
