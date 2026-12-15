@@ -1,6 +1,6 @@
 "use client";
 
-import { Show, SignInButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -96,7 +96,7 @@ export function LandingHeader() {
 
           <div className="flex items-center gap-2">
             <Show when="signed-out">
-              <SignInButton mode="modal">
+              <SignInButton>
                 <button
                   type="button"
                   className={`hidden rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:text-brand-700 sm:inline-flex ${focusRing}`}
@@ -104,12 +104,12 @@ export function LandingHeader() {
                   Sign in
                 </button>
               </SignInButton>
-              <SignInButton mode="modal">
+              <SignUpButton>
                 <button type="button" className={buttonClassName("primary", "sm", "h-9 px-4 text-sm")}>
                   Get started
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                 </button>
-              </SignInButton>
+              </SignUpButton>
             </Show>
             <Show when="signed-in">
               <Link
@@ -157,7 +157,7 @@ export function LandingHeader() {
               </a>
             ))}
             <Show when="signed-out">
-              <SignInButton mode="modal">
+              <SignInButton>
                 <button
                   type="button"
                   className={`block w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-slate-100 sm:hidden ${focusRing}`}

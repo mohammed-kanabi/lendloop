@@ -8,7 +8,7 @@ This document is the deeper companion to the README: how the pieces fit, which i
 flowchart TB
     subgraph Client["Browser"]
         Next["Next.js App Router<br/>app/page.tsx (public)<br/>app/dashboard/* (protected)"]
-        ClerkUI["Clerk components<br/>SignInButton, Show, UserButton"]
+        ClerkUI["Clerk components<br/>SignIn, SignUp, SignInButton, Show, UserButton"]
         ConvHooks["convex/react hooks<br/>useQuery / useMutation / useConvexAuth"]
     end
 
@@ -53,7 +53,7 @@ flowchart TB
 
 ### Authentication flow
 
-1. The user signs in through Clerk (`<SignInButton mode="modal">`).
+1. The user signs in through Clerk on `/sign-in` or `/sign-up` (Clerk `<SignIn />` / `<SignUp />` in a branded layout). Signed-out visits to `/dashboard` are redirected there by `proxy.ts`.
 2. `@clerk/nextjs` uses the JWT template named **`convex`** (`applicationID: "convex"`) to mint a token with `aud: "convex"`.
 3. `ConvexProviderWithClerk` attaches that token to every Convex request.
 4. Convex validates the token with `convex/auth.config.ts`: `domain: env.CLERK_JWT_ISSUER_DOMAIN`, `applicationID: "convex"`.
@@ -279,6 +279,7 @@ Secrets appear only as `{{$env.*}}` expressions. Instance-specific IDs (workflow
 | Route | Purpose | Data |
 | --- | --- | --- |
 | `/` | Public landing: LendLoop, tagline, read-only tools (name + category), Clerk sign-in or "Go to dashboard" | `tools.listPublic` |
+| `/sign-in`, `/sign-up` | Clerk `<SignIn />` / `<SignUp />` themed to the brand; after auth they go to `/dashboard` | none |
 | `/dashboard` | Browse all tools, availability badge, owner first name + Trusted Lender badge, category filter via URL `?category=`, Request dialog with date range | `tools.listBrowse` |
 | `/dashboard/listings` | Create/edit/remove own tools with zod validation; per-tool status, pending count, active loan window | `tools.listMine`, `tools.create/update/remove` |
 | `/dashboard/requests` | Own requests, status badges, cancel pending (confirm dialog), latest automation activity | `loans.listMine`, `loans.cancel` |

@@ -1,4 +1,4 @@
-﻿import { clerkMiddleware } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
 const PROTECTED_PREFIX = "/dashboard";
 
@@ -10,7 +10,7 @@ export default clerkMiddleware(async (auth, req) => {
   ) {
     await auth.protect();
   }
-});
+}, { signInUrl: "/sign-in", signUpUrl: "/sign-up" });
 
 export const config = {
   matcher: [

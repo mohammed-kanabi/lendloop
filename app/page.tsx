@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Show, SignInButton } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
@@ -77,7 +77,7 @@ function PrimaryCta({ label }: { label: string }) {
   return (
     <>
       <Show when="signed-out">
-        <SignInButton mode="modal">
+        <SignInButton>
           <button type="button" className={ctaClass}>
             {label}
             <ArrowRight className="h-4 w-4" aria-hidden />
@@ -470,7 +470,7 @@ export default function Home() {
               </p>
               <div className="relative mt-8 flex justify-center">
                 <Show when="signed-out">
-                  <SignInButton mode="modal">
+                  <SignInButton>
                     <button
                       type="button"
                       className="inline-flex h-12 items-center gap-2 rounded-lg bg-white px-6 text-base font-semibold text-brand-700 shadow-lg transition hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
