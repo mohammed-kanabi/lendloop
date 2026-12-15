@@ -1,0 +1,40 @@
+# LendLoop · self-hosted n8n
+#
+# 1. cp .env.n8n.example .env.n8n   (gitignored) and fill in the values
+# 2. docker compose up -d           → http://localhost:5678
+# 3. Import the three workflows from n8n/workflows/ (see README)
+#
+# .env.n8n must define:
+#   N8N_ENCRYPTION_KEY, GENERIC_TIMEZONE, CONVEX_TO_N8N_SECRET,
+#   N8N_TO_CONVEX_SECRET, CONVEX_SITE_URL, DISCORD_WEBHOOK_URL (optional)
+#
+# Convex Cloud cannot reach localhost:5678 — expose n8n through a tunnel
+# (cloudflared / ngrok) and point N8N_REQUEST_WEBHOOK_URL at it (see README).
+
+services:
+  n8n:
+    image: n8nio/n8n:2.50.12
+    container_name: lendloop-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env.n8n
+    environment:
+      # Fixed, non-secret settings kept explicit in compose.
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # Local HTTP only: allow the editor to work without HTTPS.
+      - N8N_SECURE_COOKIE=false
+      - N8N_DIAGNOSTICS_ENABLED=false
+    volumes:
+      - n8n_data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  n8n_data:

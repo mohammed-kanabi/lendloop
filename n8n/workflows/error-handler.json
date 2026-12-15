@@ -1,0 +1,200 @@
+{
+  "name": "LendLoop · Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ll-error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst input = $input.first().json || {};\nconst execution = input.execution || {};\nconst workflow = input.workflow || {};\nconst error = execution.error || (input.trigger && input.trigger.error) || {};\n\nconst workflowName = String(workflow.name || 'n8n workflow').slice(0, 200);\nconst executionId = String(execution.id || (input.trigger && input.trigger.error && input.trigger.error.timestamp) || 'unknown').slice(0, 200);\nconst nodeName = String(execution.lastNodeExecuted || (error.node && error.node.name) || 'unknown').slice(0, 200);\nconst message = String(error.message || 'Unknown error').slice(0, 1000);\n\nconst body = JSON.stringify({ workflowName, executionId, nodeName, message });\nconst base = String($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst secret = $env.N8N_TO_CONVEX_SECRET || '';\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\n\nreturn [{\n  json: {\n    url: base + '/n8n/workflow-error',\n    timestamp,\n    signature,\n    body,\n    alertText: '[LendLoop] Workflow failed: ' + workflowName + ' · ' + nodeName + ' · ' + message,\n  },\n}];"
+      },
+      "id": "ll-extract-error",
+      "name": "Extract and sign error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ll-post-workflow-error",
+      "name": "POST workflow-error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ll-alert-discord-configured",
+              "leftValue": "={{ Boolean($env.DISCORD_WEBHOOK_URL) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ll-alert-discord-configured",
+      "name": "Discord configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DISCORD_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $('Extract and sign error').item.json.alertText }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ll-alert-discord",
+      "name": "Alert (Discord)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconsole.error('[lendloop][workflow-error] ' + (input.alertText || input.body || 'Workflow error'));\nreturn [{ json: { alerted: true, channel: 'log' } }];"
+      },
+      "id": "ll-alert-log",
+      "name": "Alert (log)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract and sign error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract and sign error": {
+      "main": [
+        [
+          {
+            "node": "POST workflow-error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST workflow-error": {
+      "main": [
+        [
+          {
+            "node": "Discord configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord configured?": {
+      "main": [
+        [
+          {
+            "node": "Alert (Discord)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert (log)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

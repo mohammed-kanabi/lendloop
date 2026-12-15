@@ -1,0 +1,384 @@
+{
+  "name": "LendLoop · Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "ll-schedule",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst base = String($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst pathAndQuery = '/n8n/overdue-loans';\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst secret = $env.N8N_TO_CONVEX_SECRET || '';\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + pathAndQuery).digest('hex');\n\nreturn [{ json: { url: base + pathAndQuery, timestamp, signature } }];"
+      },
+      "id": "ll-sign-get",
+      "name": "Sign GET request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ll-fetch-overdue",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "ll-loop",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ll-reminder-discord-configured",
+              "leftValue": "={{ Boolean($env.DISCORD_WEBHOOK_URL) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ll-reminder-discord-configured",
+      "name": "Discord configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DISCORD_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: '⏰ Overdue reminder: \"' + $json.toolName + '\" was due back on ' + $json.endDate + ' (' + $json.daysOverdue + ' day(s) overdue).' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ll-reminder-discord",
+      "name": "Send reminder (Discord)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nfunction maskEmail(email) {\n  const value = String(email || '');\n  const at = value.indexOf('@');\n  if (at <= 0) return '***';\n  const local = value.slice(0, at);\n  const domain = value.slice(at + 1);\n  const dot = domain.lastIndexOf('.');\n  const host = dot > 0 ? domain.slice(0, dot) : domain;\n  const tld = dot > 0 ? domain.slice(dot) : '';\n  return local[0] + '***@' + (host[0] || '*') + '***' + tld;\n}\n\nconst input = $input.first().json;\nconst message = 'Overdue reminder: \"' + input.toolName + '\" was due back on ' + input.endDate + ' (' + input.daysOverdue + ' day(s) overdue).';\nconsole.log('[lendloop][mock-reminder] ' + input.idempotencyKey + ' | ' + message + ' | borrower=' + maskEmail(input.borrowerEmail));\nreturn [{ json: { ...input, notifyDetail: 'Mock reminder logged' } }];"
+      },
+      "id": "ll-reminder-mock",
+      "name": "Send reminder (mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst input = $input.first().json;\nlet source = input;\nif (!source.idempotencyKey || !source.loanId) {\n  try {\n    source = $('Loop Over Items').item.json;\n  } catch (error) {\n    source = input;\n  }\n}\n\nconst detail = String(input.notifyDetail || 'Reminder sent').slice(0, 300);\n\nconst body = JSON.stringify({\n  idempotencyKey: String(source.idempotencyKey || ''),\n  loanId: String(source.loanId || ''),\n  status: 'sent',\n  detail,\n});\n\nconst base = String($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst secret = $env.N8N_TO_CONVEX_SECRET || '';\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\n\nreturn [{ json: { url: base + '/n8n/reminder-status', timestamp, signature, body } }];"
+      },
+      "id": "ll-sign-sent",
+      "name": "Sign reminder-status (sent)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst input = $input.first().json;\nlet source = input;\nif (!source.idempotencyKey || !source.loanId) {\n  try {\n    source = $('Loop Over Items').item.json;\n  } catch (error) {\n    source = input;\n  }\n}\n\nconst detail = String(input.error || input.message || 'Reminder delivery failed').slice(0, 300);\n\nconst body = JSON.stringify({\n  idempotencyKey: String(source.idempotencyKey || ''),\n  loanId: String(source.loanId || ''),\n  status: 'failed',\n  detail,\n});\n\nconst base = String($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst secret = $env.N8N_TO_CONVEX_SECRET || '';\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\n\nreturn [{ json: { url: base + '/n8n/reminder-status', timestamp, signature, body } }];"
+      },
+      "id": "ll-sign-failed",
+      "name": "Sign reminder-status (failed)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ll-post-reminder-status",
+      "name": "POST reminder-status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        60
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {},
+      "id": "ll-done",
+      "name": "Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        160
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sign GET request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign GET request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord configured?": {
+      "main": [
+        [
+          {
+            "node": "Send reminder (Discord)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reminder (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder (Discord)": {
+      "main": [
+        [
+          {
+            "node": "Sign reminder-status (sent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign reminder-status (failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder (mock)": {
+      "main": [
+        [
+          {
+            "node": "Sign reminder-status (sent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign reminder-status (failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign reminder-status (sent)": {
+      "main": [
+        [
+          {
+            "node": "POST reminder-status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign reminder-status (failed)": {
+      "main": [
+        [
+          {
+            "node": "POST reminder-status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST reminder-status": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

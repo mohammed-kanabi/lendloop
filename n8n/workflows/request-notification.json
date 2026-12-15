@@ -1,0 +1,540 @@
+{
+  "name": "LendLoop · Request Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request-notification",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "ll-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2f1c0a6e-8a4b-4c1e-9b7a-0c1d2e3f4a51"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst data = $input.first().json;\nconst headers = data.headers || {};\nconst body = typeof data.body === 'string' ? data.body : JSON.stringify(data.body || {});\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '');\nconst secret = $env.CONVEX_TO_N8N_SECRET || '';\n\nlet valid = false;\nif (secret && /^\\d{1,12}$/.test(timestamp) && signature.startsWith('sha256=')) {\n  const nowSeconds = Math.floor(Date.now() / 1000);\n  if (Math.abs(nowSeconds - Number(timestamp)) <= 300) {\n    const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\n    const expectedBuffer = Buffer.from(expected, 'utf8');\n    const providedBuffer = Buffer.from(signature, 'utf8');\n    valid = expectedBuffer.length === providedBuffer.length && crypto.timingSafeEqual(expectedBuffer, providedBuffer);\n  }\n}\n\nlet payload = null;\nif (valid) {\n  try {\n    payload = JSON.parse(body);\n  } catch (error) {\n    valid = false;\n  }\n}\n\nreturn [{\n  json: {\n    valid,\n    eventId: (payload && payload.eventId) || String(headers['x-lendloop-event-id'] || ''),\n    payload,\n  },\n}];"
+      },
+      "id": "ll-verify",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ll-is-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ll-is-valid",
+      "name": "Is valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Unauthorized",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "ll-respond-401",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst seen = Array.isArray(staticData.seenEventIds) ? staticData.seenEventIds : [];\nconst input = $input.first().json;\nconst eventId = String(input.eventId || '');\n\nconst duplicate = eventId.length > 0 && seen.includes(eventId);\nif (eventId && !duplicate) {\n  seen.push(eventId);\n  staticData.seenEventIds = seen.slice(-200);\n}\n\nreturn [{ json: { ...input, duplicate } }];"
+      },
+      "id": "ll-dedupe",
+      "name": "Dedupe on eventId",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ll-is-duplicate",
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ll-is-duplicate",
+      "name": "Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-loan.requested",
+                    "leftValue": "={{ $json.payload.type }}",
+                    "rightValue": "loan.requested",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "requested"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-loan.approved",
+                    "leftValue": "={{ $json.payload.type }}",
+                    "rightValue": "loan.approved",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "approved"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-loan.declined",
+                    "leftValue": "={{ $json.payload.type }}",
+                    "rightValue": "loan.declined",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "declined"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-loan.cancelled",
+                    "leftValue": "={{ $json.payload.type }}",
+                    "rightValue": "loan.cancelled",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cancelled"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-loan.returned",
+                    "leftValue": "={{ $json.payload.type }}",
+                    "rightValue": "loan.returned",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "returned"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ll-switch-type",
+      "name": "Switch on type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = ($input.first().json || {}).payload || {};\nconst name = (payload.recipient && payload.recipient.firstName) || 'Neighbor';\nconst tool = (payload.tool && payload.tool.name) || 'a tool';\nconst loan = payload.loan || {};\nconst dates = loan.startDate && loan.endDate ? loan.startDate + ' → ' + loan.endDate : '';\n\nlet message;\nswitch (payload.type) {\n  case 'loan.requested':\n    message = 'Hi ' + name + ', ' + tool + ' was requested for ' + dates + '. Review it in LendLoop.';\n    break;\n  case 'loan.approved':\n    message = 'Hi ' + name + ', your request for ' + tool + ' (' + dates + ') was approved.';\n    break;\n  case 'loan.declined':\n    message = 'Hi ' + name + ', your request for ' + tool + ' (' + dates + ') was declined.';\n    break;\n  case 'loan.cancelled':\n    message = 'Hi ' + name + ', a request for ' + tool + ' (' + dates + ') was cancelled.';\n    break;\n  case 'loan.returned':\n    message = 'Hi ' + name + ', ' + tool + ' (' + dates + ') was marked as returned. Thanks!';\n    break;\n  default:\n    message = 'Hi ' + name + ', there is an update for ' + tool + '.';\n}\n\nreturn [{\n  json: {\n    message,\n    recipientEmail: (payload.recipient && payload.recipient.email) || '',\n    eventId: payload.eventId || '',\n    type: payload.type || 'unknown',\n  },\n}];"
+      },
+      "id": "ll-build-message",
+      "name": "Build message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ll-discord-configured",
+              "leftValue": "={{ Boolean($env.DISCORD_WEBHOOK_URL) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ll-discord-configured",
+      "name": "Discord configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DISCORD_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.message }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ll-notify-discord",
+      "name": "Notify (Discord)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nfunction maskEmail(email) {\n  const value = String(email || '');\n  const at = value.indexOf('@');\n  if (at <= 0) return '***';\n  const local = value.slice(0, at);\n  const domain = value.slice(at + 1);\n  const dot = domain.lastIndexOf('.');\n  const host = dot > 0 ? domain.slice(0, dot) : domain;\n  const tld = dot > 0 ? domain.slice(dot) : '';\n  return local[0] + '***@' + (host[0] || '*') + '***' + tld;\n}\n\nconst input = $input.first().json;\nconst masked = maskEmail(input.recipientEmail);\nconsole.log('[lendloop][mock-notify] ' + input.eventId + ' | ' + input.message + ' | recipient=' + masked);\nreturn [{ json: { notified: true, channel: 'mock', eventId: input.eventId, maskedRecipient: masked } }];"
+      },
+      "id": "ll-notify-mock",
+      "name": "Notify (mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "ll-respond-200",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Is valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is valid?": {
+      "main": [
+        [
+          {
+            "node": "Dedupe on eventId",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe on eventId": {
+      "main": [
+        [
+          {
+            "node": "Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Switch on type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch on type": {
+      "main": [
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build message": {
+      "main": [
+        [
+          {
+            "node": "Discord configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord configured?": {
+      "main": [
+        [
+          {
+            "node": "Notify (Discord)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify (Discord)": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify (mock)": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

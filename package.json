@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check:workflows": "node scripts/check-workflow-secrets.mjs",
     "convex:dev": "convex dev"
   },
   "dependencies": {
