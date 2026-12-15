@@ -10,6 +10,7 @@
 
 import type * as admin from "../admin.js";
 import type * as automation from "../automation.js";
+import type * as dev from "../dev.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_automation from "../lib/automation.js";
@@ -34,6 +35,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   automation: typeof automation;
+  dev: typeof dev;
   http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/automation": typeof lib_automation;

@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { enqueueLoanEvent } from "./automation";
 import {
   compareDateStrings,
   isValidDateString,
@@ -89,6 +90,78 @@ export async function getToolAvailability(
     (loan) => loan.startDate <= today && today <= loan.endDate,
   );
   return onLoan ? "on_loan" : "available";
+}
+
+/**
+ * Shared loan-request path used by `loans.request` and (dev-only) seed helpers:
+ * validates the request, inserts the pending loan and enqueues the outbox
+ * event + delivery schedule in the same transaction.
+ */
+export async function createLoanRequest(
+  ctx: MutationCtx,
+  options: {
+    tool: Doc<"tools">;
+    borrower: Doc<"users">;
+    startDate: string;
+    endDate: string;
+    now?: number;
+  },
+): Promise<Id<"loans">> {
+  const { tool, borrower, startDate, endDate } = options;
+  const now = options.now ?? Date.now();
+
+  if (tool.removedAt !== undefined) {
+    throw new ConvexError({ code: "TOOL_UNAVAILABLE" });
+  }
+  if (tool.ownerId === borrower._id) {
+    throw new ConvexError({ code: "CANNOT_BORROW_OWN_TOOL" });
+  }
+  validateLoanDates(startDate, endDate, now);
+
+  const approvedOverlap = await findOverlappingLoan(ctx, {
+    toolId: tool._id,
+    startDate,
+    endDate,
+    status: "approved",
+  });
+  if (approvedOverlap) {
+    throw new ConvexError({ code: "DATES_UNAVAILABLE" });
+  }
+
+  const pending = await ctx.db
+    .query("loans")
+    .withIndex("by_tool_status", (q) =>
+      q.eq("toolId", tool._id).eq("status", "pending"),
+    )
+    .collect();
+  const duplicate = pending.some(
+    (loan) =>
+      loan.borrowerId === borrower._id &&
+      rangesOverlap(loan.startDate, loan.endDate, startDate, endDate),
+  );
+  if (duplicate) {
+    throw new ConvexError({ code: "DUPLICATE_REQUEST" });
+  }
+
+  const loanId = await ctx.db.insert("loans", {
+    toolId: tool._id,
+    lenderId: tool.ownerId,
+    borrowerId: borrower._id,
+    startDate,
+    endDate,
+    status: "pending",
+    createdAt: now,
+  });
+  const loan = await ctx.db.get(loanId);
+  if (loan) {
+    await enqueueLoanEvent(ctx, {
+      loan,
+      toolName: tool.name,
+      type: "loan.requested",
+      now,
+    });
+  }
+  return loanId;
 }
 
 /** Declines every pending loan on a tool (used when a listing is removed). */

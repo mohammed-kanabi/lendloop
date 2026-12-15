@@ -12,6 +12,8 @@
     "test:watch": "vitest",
     "check:workflows": "node scripts/check-workflow-secrets.mjs",
     "sign": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sign.ts",
+    "e2e:webhook": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/e2e-webhook.ts",
+    "e2e:convex-http": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/e2e-convex-http.ts",
     "convex:dev": "convex dev"
   },
   "dependencies": {

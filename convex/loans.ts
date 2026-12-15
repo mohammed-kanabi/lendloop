@@ -5,6 +5,7 @@ import { requireUser } from "./lib/auth";
 import { rangesOverlap } from "./lib/dates";
 import { firstName } from "./lib/display";
 import {
+  createLoanRequest,
   findOverlappingLoan,
   getLatestActivity,
   validateLoanDates,
@@ -81,59 +82,15 @@ export const request = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const tool = await ctx.db.get(args.toolId);
-    if (!tool || tool.removedAt !== undefined) {
+    if (!tool) {
       throw new ConvexError({ code: "TOOL_UNAVAILABLE" });
     }
-    if (tool.ownerId === user._id) {
-      throw new ConvexError({ code: "CANNOT_BORROW_OWN_TOOL" });
-    }
-    validateLoanDates(args.startDate, args.endDate);
-
-    const approvedOverlap = await findOverlappingLoan(ctx, {
-      toolId: tool._id,
+    return await createLoanRequest(ctx, {
+      tool,
+      borrower: user,
       startDate: args.startDate,
       endDate: args.endDate,
-      status: "approved",
     });
-    if (approvedOverlap) {
-      throw new ConvexError({ code: "DATES_UNAVAILABLE" });
-    }
-
-    const pending = await ctx.db
-      .query("loans")
-      .withIndex("by_tool_status", (q) =>
-        q.eq("toolId", tool._id).eq("status", "pending"),
-      )
-      .collect();
-    const duplicate = pending.some(
-      (loan) =>
-        loan.borrowerId === user._id &&
-        rangesOverlap(loan.startDate, loan.endDate, args.startDate, args.endDate),
-    );
-    if (duplicate) {
-      throw new ConvexError({ code: "DUPLICATE_REQUEST" });
-    }
-
-    const now = Date.now();
-    const loanId = await ctx.db.insert("loans", {
-      toolId: tool._id,
-      lenderId: tool.ownerId,
-      borrowerId: user._id,
-      startDate: args.startDate,
-      endDate: args.endDate,
-      status: "pending",
-      createdAt: now,
-    });
-    const loan = await ctx.db.get(loanId);
-    if (loan) {
-      await enqueueLoanEvent(ctx, {
-        loan,
-        toolName: tool.name,
-        type: "loan.requested",
-        now,
-      });
-    }
-    return loanId;
   },
 });
 

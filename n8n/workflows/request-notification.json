@@ -357,7 +357,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "responseBody": "={{ JSON.stringify({ ok: true, duplicate: false }) }}",
         "options": {
           "responseCode": 200
         }
@@ -369,6 +369,23 @@
       "position": [
         1980,
         0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, duplicate: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "ll-respond-200-duplicate",
+      "name": "Respond 200 (duplicate)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        160
       ]
     }
   ],
@@ -428,7 +445,7 @@
       "main": [
         [
           {
-            "node": "Respond 200",
+            "node": "Respond 200 (duplicate)",
             "type": "main",
             "index": 0
           }
