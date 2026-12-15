@@ -370,6 +370,33 @@ Secrets are referenced only as `{{$env.*}}` expressions; `npm run check:workflow
 - **Admin removal is soft** and records `removedBy` for accountability.
 - **Least-privilege n8n config**: only `crypto` is allowed as a Node builtin; `DISCORD_WEBHOOK_URL` optional; no n8n credentials embedded in exports.
 
+### Rotating secrets
+
+`CONVEX_TO_N8N_SECRET` (Convex → n8n) and `N8N_TO_CONVEX_SECRET` (n8n → Convex) live in two places: the Convex deployment env and the gitignored `.env.n8n` (read by the n8n container). Rotate both at once with the bundled script:
+
+```bash
+node scripts/rotate-secrets.ts           # generates two new 32-byte hex secrets and applies them
+node scripts/rotate-secrets.ts --verify  # compares SHA-256 hashes of .env.n8n vs Convex (hashes only)
+```
+
+What the script does:
+
+1. Generates two new 32-byte hex secrets with `node:crypto` (`randomBytes(32).toString("hex")`).
+2. Sets them on the Convex deployment with `npx convex env set` via `child_process` using an args array (never a shell string, output captured).
+3. Updates only the two secret lines in `.env.n8n`; every other line is left untouched.
+4. Prints `rotated ✅` plus the **first 8 hex chars of each SHA-256 hash** so you can confirm both sides match. It never prints, echoes, or logs the secret values.
+
+Then recreate the n8n container so it loads the new env values, and re-run the end-to-end checks:
+
+```bash
+docker compose up -d --force-recreate
+curl http://localhost:5678/healthz
+npm run e2e:webhook
+node scripts/e2e-convex-http.ts --loan-id <loanId>   # for example from `npx convex run dev:seedE2E`
+```
+
+Note: rotation is immediate — the old values stop working as soon as Convex accepts the new ones, so run both commands back-to-back (zero-downtime rotation with `X-LendLoop-Key-Id` keyrings is listed in §10). If a secret was ever exposed (chat, screenshot, logs), rotate it and treat the old value as compromised.
+
 ---
 
 ## 8. Data minimization
