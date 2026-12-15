@@ -23,6 +23,7 @@ import type * as lib_validators from "../lib/validators.js";
 import type * as loans from "../loans.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
+import type * as whoami from "../whoami.js";
 
 import type {
   ApiFromModules,
@@ -46,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   loans: typeof loans;
   tools: typeof tools;
   users: typeof users;
+  whoami: typeof whoami;
 }>;
 
 /**
