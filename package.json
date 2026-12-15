@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:workflows": "node scripts/check-workflow-secrets.mjs",
+    "sign": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sign.ts",
     "convex:dev": "convex dev"
   },
   "dependencies": {
