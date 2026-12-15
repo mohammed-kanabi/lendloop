@@ -11,7 +11,7 @@ import {
   Lock,
   PackageOpen,
   ShieldCheck,
-  Sparkles,
+  House,
   ThumbsUp,
   Wrench,
 } from "lucide-react";
@@ -232,7 +232,7 @@ export default function Home() {
           <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-32 sm:pt-40 lg:grid-cols-2 lg:gap-8">
             <div className="text-center lg:text-left">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-white/80 px-3 py-1 text-xs font-semibold text-brand-700 shadow-sm motion-safe:animate-fade-up">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                <House className="h-3.5 w-3.5" aria-hidden />
                 LendLoop · Neighborhood tool library
               </span>
               <h1 className="mt-6 text-5xl font-extrabold leading-[1.05] tracking-tight text-slate-900 motion-safe:animate-fade-up motion-safe:[animation-delay:80ms] sm:text-6xl">
